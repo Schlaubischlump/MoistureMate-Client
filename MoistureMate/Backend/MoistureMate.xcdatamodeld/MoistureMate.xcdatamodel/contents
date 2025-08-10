@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="23788.4" systemVersion="24F74" minimumToolsVersion="Automatic" sourceLanguage="Swift" usedWithSwiftData="YES" userDefinedModelVersionIdentifier="">
+    <entity name="HomeEntity" representedClassName="HomeEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <relationship name="sensors_" toMany="YES" deletionRule="Cascade" destinationEntity="SensorEntity" inverseName="home" inverseEntity="SensorEntity"/>
+    </entity>
+    <entity name="SensorDataEntity" representedClassName="SensorDataEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="kind_" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="value" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="sensor" maxCount="1" deletionRule="Nullify" destinationEntity="SensorEntity" inverseName="data_" inverseEntity="SensorEntity"/>
+    </entity>
+    <entity name="SensorEntity" representedClassName="SensorEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="lastSynced" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <attribute name="room" optional="YES" attributeType="String"/>
+        <relationship name="data_" toMany="YES" deletionRule="Cascade" destinationEntity="SensorDataEntity" inverseName="sensor" inverseEntity="SensorDataEntity"/>
+        <relationship name="home" maxCount="1" deletionRule="Nullify" destinationEntity="HomeEntity" inverseName="sensors_" inverseEntity="HomeEntity"/>
+    </entity>
+</model>
