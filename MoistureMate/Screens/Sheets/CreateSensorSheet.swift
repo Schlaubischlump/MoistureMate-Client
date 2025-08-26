@@ -90,7 +90,7 @@ struct CreateSensorSheet: View {
             try await sensorViewModel.createSensor(req)
             dismiss()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }

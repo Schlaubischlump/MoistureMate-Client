@@ -22,14 +22,17 @@ struct SettingsScreen: View {
     @EnvironmentObject var sensorViewModel: SensorViewModel
     
     @State private var showCreateHomeSheet = false
-    @State private var isSyncing = false
+    @State private var isLoading = false
     
     @State private var showConfirmLogout = false
     
+    @State private var showError: Bool = false
     @State private var toast: Toast?
+    
+    let homes: FetchedResults<HomeEntity>
         
     var homeList: some View {
-        ForEach(homeViewModel.homes, id: \.id) { home in
+        ForEach(homes, id: \.id) { home in
             HStack {
                 Text(home.displayName)
                     .font(.body)
@@ -49,12 +52,20 @@ struct SettingsScreen: View {
                 }
             }
             .contextMenu {
-                Button(role: .destructive) {
-                    if let idx = homeViewModel.homes.firstIndex(where: { home == $0 }) {
-                        deleteHomes(at: IndexSet(integer: idx))
-                    }
+                Button {
+                    copyToPasteboard(home.id!.uuidString)
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label("Copy ID", systemImage: "document.on.clipboard")
+                }
+                
+                if (home.id != sensorViewModel.homeID) {
+                    Button(role: .destructive) {
+                        if let idx = homes.firstIndex(where: { home == $0 }) {
+                            deleteHomes(at: IndexSet(integer: idx))
+                        }
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
                 }
             }
         }
@@ -96,7 +107,7 @@ struct SettingsScreen: View {
             }
             
             Section {
-                if toast != nil {
+                if showError {
                     ToastView(toast: $toast)
                 }
             }
@@ -106,19 +117,31 @@ struct SettingsScreen: View {
                 homeList
             }
         }
-        .onAppear {
-            Task.detached(priority: .background) {
-                await loadHomes()
-            }
+        .task(id: homes.count, priority: .background) {
+            await loadHomes()
         }
         .refreshable {
             await loadHomes()
+        }
+        .onChange(of: toast) { newToast in
+            if (newToast == nil) {
+                showError = false
+            }
+        }
+        .toolbar {
+            if (toast != nil) {
+                ToolbarItem(placement: .topBarLeading) {
+                    OfflineToolbarButton {
+                        showError = true
+                    }
+                }
+            }
         }
         .adaptiveActionButtons {
             AddButton(title: "Add Home") {
                 showCreateHomeSheet = true
             }
-            .disabled(isSyncing)
+            .disabled(isLoading)
         }
         .sheet(isPresented: $showCreateHomeSheet) {
             CreateHomeSheet { newHome in
@@ -133,18 +156,18 @@ struct SettingsScreen: View {
     func executeWithErrorHandling(_ action: @escaping () async throws -> Void) async {
         do {
             try await action()
+            print("Okay...")
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            print("Error!!!: \(error)")
+            toast = Toast(error: error)
         }
     }
     
     func loadHomes() async {
-        await MainActor.run {
-            isSyncing = true
-        }
-        await executeWithErrorHandling(homeViewModel.syncFromServer)
-        await MainActor.run {
-            isSyncing = false
+        await executeWithErrorHandling {
+            try await homeViewModel.syncFromServer { syncing in
+                isLoading = syncing
+            }
         }
     }
     
@@ -153,7 +176,7 @@ struct SettingsScreen: View {
         Task {
             await executeWithErrorHandling {
                 for index in offsets {
-                    if let id = homeViewModel.homes[index].id {
+                    if let id = homes[index].id {
                         guard id != sensorViewModel.homeID else {
                             throw SettingsError.canNotDeleteActiveHome
                         }

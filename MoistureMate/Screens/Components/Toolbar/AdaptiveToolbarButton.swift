@@ -97,12 +97,12 @@ struct AdaptiveActionButtonsModifier<Actions: View>: ViewModifier {
     func body(content: Content) -> some View {
         if isCompact {
             content
-                .overlay(alignment: .bottomTrailing) {
-                    HStack(spacing: 12) {
-                        actions()
-                    }
-                    .padding()
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: 12) {
+                    actions()
                 }
+                .padding()
+            }
         } else {
             content
                 .toolbar {

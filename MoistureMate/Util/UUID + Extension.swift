@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 struct UUIDError: Error, LocalizedError {
     let message: String

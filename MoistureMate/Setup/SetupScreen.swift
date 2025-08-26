@@ -9,7 +9,8 @@ import SwiftUI
 struct SetupScreen: View {
     @Binding var serverURL: URL?
     @Binding var homeID: UUID?
-    
+    let homes: FetchedResults<HomeEntity>
+    let sensors: FetchedResults<SensorEntity>
     var onSetupComplete: (() -> Void)?
     
     @EnvironmentObject private var homeViewModel: HomeViewModel
@@ -60,14 +61,14 @@ struct SetupScreen: View {
                         .navigationBarBackButtonHidden(true)
                         .navigationBarTitleDisplayMode(isPresentedInSheet ? .inline : .large)
                     case .home:
-                        HomeSetupView(homeID: $homeID) {
+                        HomeSetupView(homeID: $homeID, homes: homes) {
                             pushNextScreen()
                         }
                         .environmentObject(homeViewModel)
                         .navigationBarBackButtonHidden(false)
                         .navigationBarTitleDisplayMode(isPresentedInSheet ? .inline : .large)
                     case .notification:
-                        NotificationSetupView() {
+                        NotificationSetupView(sensors: sensors) {
                             pushNextScreen()
                         }
                         .environmentObject(sensorViewModel)

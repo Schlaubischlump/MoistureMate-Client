@@ -10,8 +10,21 @@ import Combine
 struct Toast: Equatable {
     let style: Style
     let message: String
-    let duration: Double = 10
-    let width: Double = .infinity
+    var duration: Double
+    
+    // Ignore errors about cancelation
+    static let prohibitedErrors: [Int] = [NSURLErrorCancelled, NSUserCancelledError]
+    
+    init?(error: Error, duration: Double = 10) {
+        guard !Toast.prohibitedErrors.contains((error as NSError).code) else { return nil }
+        self = .init(style: .error, message: error.localizedDescription)
+    }
+    
+    init(style: Style, message: String, duration: Double = 10) {
+        self.style = style
+        self.message = message
+        self.duration = duration
+    }
     
     enum Style {
         case error
@@ -62,7 +75,7 @@ struct ToastView: View {
           .buttonStyle(.borderless)
       }
       .padding()
-      .frame(minWidth: 0, maxWidth: toast.width)
+      .frame(minWidth: 0, maxWidth: .infinity)
       .background(toast.style.themeColor.opacity(0.2))
       .cornerRadius(8.0)
       .overlay(
@@ -70,7 +83,7 @@ struct ToastView: View {
             .stroke(toast.style.themeColor, lineWidth: 2)
             .opacity(0.6)
       )
-      .padding(.horizontal, 16)
+      //.padding(.horizontal, 16)
     }
     
     var body: some View {
@@ -110,14 +123,5 @@ struct ToastView: View {
     private func cancelTimer() {
         timerCancellable?.cancel()
         timerCancellable = nil
-    }
-}
-
-
-
-extension View {
-    func discardableToast(_ toast: Binding<Toast?>) -> some View {
-        // We absorb discardable error messages.
-        self
     }
 }

@@ -8,15 +8,17 @@ import SwiftUI
 import OSLog
 
 struct NotificationSetupView: View {
+    let sensors: FetchedResults<SensorEntity>
     var onFinish: (() -> Void)?
-
+    
     @EnvironmentObject var sensorViewModel: SensorViewModel
     @EnvironmentObject var notificationViewModel: NotificationViewModel
     
     @StateObject private var notificationDetails: NotificationConfigurationDetails = .placeholder
     
-    @State private var isSyncing: Bool = true
+    @State private var isLoading: Bool = true
     @State private var isCreating: Bool = false
+    @State private var sensorsExpanded: Bool = false
     
     @State private var toast: Toast? = nil
 
@@ -39,7 +41,7 @@ struct NotificationSetupView: View {
     var canSubmit: Bool {
         sensorViewModel.homeID != nil &&
         !isCreating &&
-        !isSyncing &&
+        !isLoading &&
         notificationDetails.isValid(for: .create)
     }
     
@@ -54,9 +56,10 @@ struct NotificationSetupView: View {
             }
             
             NotificationConfigurationDetailsView(
-                sensors: $sensorViewModel.sensors,
-                isSyncing: $isSyncing,
+                sensors: sensors,
+                isLoading: $isLoading,
                 details: notificationDetails,
+                sensorsExpanded: $sensorsExpanded
             )
             .foregroundStyle(.primary)
             //.padding()
@@ -64,6 +67,7 @@ struct NotificationSetupView: View {
             
             if toast != nil {
                 ToastView(toast: $toast)
+                    .padding(.horizontal, 16)
             }
             
             Spacer()
@@ -72,24 +76,22 @@ struct NotificationSetupView: View {
                 Task { await createNotification() }
             }.padding()
         }
-        .onAppear {
-            Task.detached(priority: .background) {
-                // we can not create a notification configuration without APN permission
-                let hasPermission = await askForPushNotificationPermission()
-                guard hasPermission else {
-                    await MainActor.run {
-                        onFinish?()
-                    }
-                    return
-                }
-                                
-                await syncSensors()
-                
+        .task(id: sensors.count, priority: .background) {
+            // we can not create a notification configuration without APN permission
+            let hasPermission = await askForPushNotificationPermission()
+            guard hasPermission else {
                 await MainActor.run {
-                    // select all sensors as default
-                    if (selectedSensorIDs.isEmpty) {
-                        notificationDetails.sensorIDs = Set(sensorViewModel.sensors.compactMap(\.id))
-                    }
+                    onFinish?()
+                }
+                return
+            }
+                            
+            await syncSensors()
+            
+            await MainActor.run {
+                // select all sensors as default
+                if (selectedSensorIDs.isEmpty) {
+                    notificationDetails.sensorIDs = Set(sensors.compactMap(\.id))
                 }
             }
         }
@@ -102,20 +104,15 @@ struct NotificationSetupView: View {
         do {
             try await action()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
     }
     
     func syncSensors() async {
-        await MainActor.run {
-            isSyncing = true
-        }
         await executeWithErrorHandling {
-            try await sensorViewModel.syncFromServer(includeSensorData: false)
-        }
-        
-        await MainActor.run {
-            isSyncing = false
+            try await sensorViewModel.syncFromServer(includeSensorData: false) { syncing in
+                isLoading = syncing
+            }
         }
     }
     
@@ -155,7 +152,7 @@ struct NotificationSetupView: View {
                 onFinish?()
             }
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }

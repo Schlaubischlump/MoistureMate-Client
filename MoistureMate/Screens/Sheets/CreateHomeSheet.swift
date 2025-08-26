@@ -71,7 +71,7 @@ struct CreateHomeSheet: View {
             let home = HomeDTO(id: uuid, name: homeName)
             try await onCreate(home)
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }

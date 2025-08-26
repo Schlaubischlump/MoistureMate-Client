@@ -44,24 +44,6 @@ extension SensorDataEntity {
         }
     }
     
-    /*static func findReadings(
-        context: NSManagedObjectContext,
-        between startDate: Date,
-        and endDate: Date? = nil
-    ) throws -> [SensorDataEntity] {
-        let request: NSFetchRequest<SensorDataEntity> = SensorDataEntity.fetchRequest()
-        
-        if let endDate = endDate {
-            request.predicate = NSPredicate(format: "timestamp >= %@ AND timestamp <= %@", startDate as NSDate, endDate as NSDate)
-        } else {
-            request.predicate = NSPredicate(format: "timestamp >= %@", startDate as NSDate)
-        }
-        request.sortDescriptors = [
-            NSSortDescriptor(keyPath: \SensorDataEntity.timestamp, ascending: true)
-        ]
-        return try context.fetch(request)
-    }*/
-    
     var kind: Kind {
         get { Kind(rawValue: kind_) ?? .unknown }
         set { kind_ = newValue.rawValue }

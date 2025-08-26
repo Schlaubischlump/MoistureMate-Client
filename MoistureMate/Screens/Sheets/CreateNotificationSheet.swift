@@ -14,6 +14,7 @@
 import SwiftUI
 
 struct CreateNotificationSheet: View {
+    let sensors: FetchedResults<SensorEntity>
     var onSuccess: ((ApnConfigureNotificationDTO) -> Void)?
     
     @Environment(\.dismiss) private var dismiss
@@ -24,11 +25,12 @@ struct CreateNotificationSheet: View {
         
     @State private var isSyncing: Bool = true
     @State private var isCreating: Bool = false
+    @State private var sensorsExpanded: Bool = false
     
     @State private var toast: Toast? = nil
     
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-        
+    
     var isCompact: Bool {
         horizontalSizeClass == .compact
     }
@@ -60,26 +62,22 @@ struct CreateNotificationSheet: View {
     var body: some View {
         NavigationView {
             NotificationConfigurationDetailsView(
-                sensors: $sensorViewModel.sensors,
-                isSyncing: $isSyncing,
-                details: notificationDetails
+                sensors: sensors,
+                isLoading: $isSyncing,
+                details: notificationDetails,
+                sensorsExpanded: $sensorsExpanded
             )
             .listStyle(.insetGrouped)
             .foregroundStyle(.primary)
-            .onAppear {
-                Task.detached(priority: .background) {
-                    await syncSensors()
-                    
-                    await MainActor.run {
-                        if (selectedSensorIDs.isEmpty) {
-                            notificationDetails.sensorIDs = Set(sensorViewModel.sensors.compactMap(\.id))
-                        }
+            .task(priority: .background) {
+                await syncSensors()
+                
+                await MainActor.run {
+                    if (selectedSensorIDs.isEmpty) {
+                        notificationDetails.sensorIDs = Set(sensors.compactMap(\.id))
                     }
                 }
             }
-            /*.onReceive(notificationDetails.$sensorIDs) {_ in
-                
-            }*/
             .navigationTitle("New Notification")
             .navigationBarTitleDisplayMode(isCompact ? .large : .inline)
             .toolbar {
@@ -105,19 +103,15 @@ struct CreateNotificationSheet: View {
         do {
             try await action()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
     }
     
     func syncSensors() async {
-        await MainActor.run {
-            isSyncing = true
-        }
         await executeWithErrorHandling {
-            try await sensorViewModel.syncFromServer(includeSensorData: false)
-        }
-        await MainActor.run {
-            isSyncing = false
+            try await sensorViewModel.syncFromServer(includeSensorData: false) { syncing in
+                isSyncing = syncing
+            }
         }
     }
 
@@ -134,7 +128,7 @@ struct CreateNotificationSheet: View {
             onSuccess?(dto)
             dismiss()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }

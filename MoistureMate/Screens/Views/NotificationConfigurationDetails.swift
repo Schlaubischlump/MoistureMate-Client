@@ -84,13 +84,18 @@ let backgroundPadding = 12.0
 #endif
 
 struct NotificationConfigurationDetailsView: View {
-    @Binding var sensors: [SensorEntity]
-    @Binding var isSyncing: Bool
+    let sensors: FetchedResults<SensorEntity>
+    @Binding var isLoading: Bool
     @ObservedObject var details: NotificationConfigurationDetails
     
     @State var clearRowBackground: Bool = false
-    @State var sensorsExpanded: Bool = false
+    @Binding var sensorsExpanded: Bool
     @State private var refreshID = UUID()
+    
+    static let defaultEdgeInset = EdgeInsets(top: 20, leading: 12, bottom: 20, trailing: 12)
+    static let defaultRowHeight = 20.0
+    static let defaultIndentEdgeInset = EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20)
+    static let defaultIndentRowHeight = 40.0
     
     var body: some View {
         List {
@@ -111,7 +116,8 @@ struct NotificationConfigurationDetailsView: View {
                     .background(Color(.systemGray6))
                     .cornerRadius(8)
                 }
-                .frame(height: 20)
+                .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
+                .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
                 
                 HStack {
                     Text("Condition:")
@@ -129,7 +135,8 @@ struct NotificationConfigurationDetailsView: View {
                     .background(Color(.systemGray6))
                     .cornerRadius(8)
                 }
-                .frame(height: 20)
+                .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
+                .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
                 
                 HStack {
                     Text("Treshold:")
@@ -155,17 +162,20 @@ struct NotificationConfigurationDetailsView: View {
                     .frame(height: 20)
                 }
             }
+            .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
+            .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
             .listRowBackground(clearRowBackground ? Color.clear : nil)
             .listRowSeparator(.hidden)
             
             Section {
                 DisclosureGroup(isExpanded: $sensorsExpanded) {
-                    if isSyncing {
+                    if isLoading {
                         LoadingCellView(title: "Loading sensors...")
                     } else {
-                        ForEach(sensors.compactMap { $0.id != nil ? $0 : nil }) { sensor in
+                        ForEach(Array(sensors.enumerated()), id: \.element.id) { index, sensor in
                             MultipleSelectionRow(
-                                title: sensor.displayName,
+                                title: sensor.name ?? "",
+                                subtitle: sensor.room,
                                 isSelected: details.sensorIDs.contains(sensor.id!)
                             ) {
                                 if details.sensorIDs.contains(sensor.id!) {
@@ -176,19 +186,25 @@ struct NotificationConfigurationDetailsView: View {
                                 // manually force a refresh, otherwise selection is not working
                                 refreshID = UUID()
                             }
-                            .listRowSeparator(.visible)
+                            .frame(height: NotificationConfigurationDetailsView.defaultIndentRowHeight)
+                            .listRowInsets(NotificationConfigurationDetailsView.defaultIndentEdgeInset)
+                            .listRowSeparator(index < sensors.count - 1 ? .visible : .hidden)
                             .tag(sensor.id!)
                         }.id(refreshID)
                     }
                 } label: {
                     Text("Apply to Sensors")
                         .font(.body)
+                        .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
+                        //.padding(backgroundPadding)
                         .padding(.leading, disclosurePadding)
                 }
             }
             .listRowSeparator(.hidden)
             .listRowBackground(clearRowBackground ? Color.clear : nil)
+            .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
         }
+        .listRowSpacing(0)
         //.listStyle(.plain)
     }
 }

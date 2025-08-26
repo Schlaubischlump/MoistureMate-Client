@@ -42,7 +42,7 @@ enum Metric: String, Codable, CaseIterable {
     var unitString: String {
         switch (self) {
         case .humidity: "%"
-        case .temperature: "° "
+        case .temperature: "°C"
         }
     }
     

@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import OSLog
+import CoreData
 
 enum TabItem: Int, CaseIterable {
     case dashboard
@@ -31,12 +32,12 @@ enum TabItem: Int, CaseIterable {
         }
     }
     
-    var view: AnyView {
+    func view(homes: FetchedResults<HomeEntity>, sensors: FetchedResults<SensorEntity>) -> AnyView {
         switch(self) {
-        case .dashboard:        AnyView(DashboardScreen())
-        case .sensors:          AnyView(SensorScreen())
-        case .notifications:    AnyView(NotificationScreen())
-        case .settings:         AnyView(SettingsScreen())
+        case .dashboard:        AnyView(DashboardScreen(sensors: sensors))
+        case .sensors:          AnyView(SensorScreen(sensors: sensors))
+        case .notifications:    AnyView(NotificationScreen(sensors: sensors))
+        case .settings:         AnyView(SettingsScreen(homes: homes))
         }
     }
 }
@@ -59,10 +60,40 @@ struct MainScreen: View {
     @StateObject private var apiService = APIService()
     @Environment(\.managedObjectContext) private var context
     
-    @StateObject private var homeViewModel: HomeViewModel = HomeViewModel()
-    @StateObject private var sensorViewModel: SensorViewModel = SensorViewModel()
+    @StateObject private var homeViewModel: HomeViewModel
+    @StateObject private var sensorViewModel: SensorViewModel
     @StateObject private var notificationViewModel: NotificationViewModel = NotificationViewModel()
 
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \HomeEntity.name, ascending: true)],
+        predicate: NSPredicate(value: false),
+        animation: .none,
+    ) private var homes: FetchedResults<HomeEntity>
+    
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \SensorEntity.name, ascending: true)],
+        predicate: NSPredicate(value: false),
+        animation: .none
+    ) private var sensors: FetchedResults<SensorEntity>
+    
+    init(container: NSPersistentContainer) {
+        _homeViewModel = StateObject(wrappedValue: HomeViewModel(container: container))
+        _sensorViewModel = StateObject(wrappedValue: SensorViewModel(container: container))
+    }
+    
+    func updateHomeFetchRequest(serverURL: URL?) {
+        homes.nsPredicate = NSPredicate(value: serverURL != nil)
+    }
+    
+    func updateSensorFetchRequest(homeID: UUID?) {
+        if let homeID {
+            sensors.nsPredicate = NSPredicate(format: "home.id == %@", homeID as CVarArg)
+        } else {
+            sensors.nsPredicate = NSPredicate(value: false)
+        }
+    }
+
+    
     func newTab<Content: View>(_ tabItem: TabItem, @ViewBuilder content: () -> Content) -> some View {
         content()
             .tabItem {
@@ -76,7 +107,7 @@ struct MainScreen: View {
             ForEach(TabItem.allCases, id: \.rawValue) { tab in
                 newTab(tab) {
                     NavigationStack {
-                        tab.view
+                        tab.view(homes: homes, sensors: sensors)
                             .navigationTitle(tab.title)
                             .environmentObject(homeViewModel)
                             .environmentObject(sensorViewModel)
@@ -89,11 +120,13 @@ struct MainScreen: View {
         .onAppear {
             // trigger initial load on app start
             apiService.serverURL = serverURL
+            updateHomeFetchRequest(serverURL: serverURL)
+            
             sensorViewModel.homeID = homeID
             notificationViewModel.token = token
         }
         .adaptivePresentation(isPresented: needsSetup) {
-            SetupScreen(serverURL: $serverURL, homeID: $homeID) {
+            SetupScreen(serverURL: $serverURL, homeID: $homeID, homes: homes, sensors: sensors) {
                 setupCompleted = true
             }
             .interactiveDismissDisabled()
@@ -103,32 +136,35 @@ struct MainScreen: View {
         }
         .onChange(of: serverURL) { newURL in
             apiService.serverURL = newURL
+            updateHomeFetchRequest(serverURL: newURL)
         }
-        .onChange(of: sensorViewModel.homeID) { newHome in
-            homeID = newHome
+        .onChange(of: sensorViewModel.homeID) { newHomeID in
+            homeID = newHomeID
+            updateSensorFetchRequest(homeID: newHomeID)
         }
         .onChange(of: homeID) { newHomeID in
             sensorViewModel.apiClient = apiService.client
-            sensorViewModel.context = context
+            //sensorViewModel.context = context
             sensorViewModel.homeID = newHomeID
+            updateSensorFetchRequest(homeID: newHomeID)
         }
         .onChange(of: token) { newToken in
             notificationViewModel.token = newToken
         }
         .onChange(of: apiService.client) { newClient in
             sensorViewModel.apiClient = newClient
-            sensorViewModel.context = context
+            //sensorViewModel.context = context
             sensorViewModel.homeID = homeID
             homeViewModel.apiClient = newClient
-            homeViewModel.context = context
+            //homeViewModel.context = context
             notificationViewModel.apiClient = newClient
         }
         .onChange(of: context) { newContext in
             sensorViewModel.apiClient = apiService.client
-            sensorViewModel.context = newContext
+            //sensorViewModel.context = newContext
             sensorViewModel.homeID = homeID
             homeViewModel.apiClient = apiService.client
-            homeViewModel.context = newContext
+            //homeViewModel.context = newContext
         }
     }
 }

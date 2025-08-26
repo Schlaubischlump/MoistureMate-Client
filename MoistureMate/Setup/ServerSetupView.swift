@@ -34,6 +34,7 @@ struct ServerSetupView: View {
             
             if toast != nil {
                 ToastView(toast: $toast)
+                    .padding(.horizontal, 16)
             }
             
             Spacer()
@@ -89,7 +90,7 @@ struct ServerSetupView: View {
         URLSession.shared.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async {
                 if let error = error {
-                    toast = Toast(style: .error, message: error.localizedDescription)
+                    toast = Toast(error: error)
                 } else if let httpResponse = response as? HTTPURLResponse,
                           (200..<300).contains(httpResponse.statusCode) {
                     serverURL = url

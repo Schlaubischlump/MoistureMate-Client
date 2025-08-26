@@ -25,22 +25,20 @@ enum HomeViewModelError: Error, LocalizedError {
 }
 
 final class HomeViewModel: ObservableObject {
-    @Published var homes: [HomeEntity] = []
+    //@Published var context: NSManagedObjectContext?
+    private var context: NSManagedObjectContext?
 
-    @Published var context: NSManagedObjectContext? {
-        didSet {
-            if let context {
-                if context != oldValue {
-                    fetchHomesFromCoreData()
-                }
-            } else {
-                homes = []
-            }
-        }
+    init(container: NSPersistentContainer) {
+        context = container.viewContext
+        /*context = container.newBackgroundContext()
+        context?.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        context?.automaticallyMergesChangesFromParent = true*/
     }
     
     @Published var apiClient: APIClient?
 
+    //private var lastSyncedHomes: Date?
+    
     // MARK: - Utility
     
     private func ensureApiClient() async throws -> APIClient {
@@ -52,47 +50,56 @@ final class HomeViewModel: ObservableObject {
         guard let context else { throw HomeViewModelError.missingContext }
         return context
     }
-    
-    // MARK: - Fetch
-    
-    private func fetchHomesFromCoreData() {
-        guard let context else { return }
-        let request: NSFetchRequest<HomeEntity> = HomeEntity.fetchRequest()
-        context.perform { [weak self] in
-            guard let self else { return }
-            do {
-                Log.homeViewModel?.debug("Fetched \(self.homes.count) homes from Core Data.")
-                let tmpHomes = try context.fetch(request).sorted(by: { $0.displayName < $1.displayName })
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    homes = tmpHomes
-                }
-            } catch {
-                Log.homeViewModel?.error("Core Data fetch failed: \(error.localizedDescription, privacy: .public)")
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    homes = []
-                }
-            }
-        }
-    }
 
     // MARK: - Sync
 
-    func syncFromServer() async throws {
+    private func dateChanged(_ lastUpdate: Date?) -> Bool {
+        guard let lastUpdate else { return true }
+        
+        let now = Date()
+        let calendar = Calendar.current
+        let lastDay = calendar.dateComponents([.year, .month, .day], from: lastUpdate)
+        let nowDay = calendar.dateComponents([.year, .month, .day], from: now)
+
+        let lastHour = calendar.component(.hour, from: lastUpdate)
+        let nowHour = calendar.component(.hour, from: now)
+
+        let dayChanged = lastDay != nowDay
+        let hourChanged = lastHour != nowHour
+
+        if dayChanged || hourChanged {
+            return true
+        }
+        return false
+    }
+    
+    func syncFromServer(syncing: ((Bool) -> Void)? = nil) async throws {
         let client = try await ensureApiClient()
         let context = try await ensureContext()
+        
+        defer {
+            DispatchQueue.main.async {
+                syncing?(false)
+            }
+        }
+        
+        //guard dateChanged(lastSyncedHomes) else { return }
+        //lastSyncedHomes = Date()
+        
+        await MainActor.run {
+            syncing?(true)
+        }
+        
         do {
             let remoteHomes = try await client.getHomes()
 
             // Map remote IDs into a Set for fast lookup
             let remoteIDs = Set(remoteHomes.compactMap { $0.id })
 
-            try await context.perform { [weak self] in
-                guard let self else { return }
-                
+            try await context.perform {
                 // Fetch all current Core Data homes
                 let request: NSFetchRequest<HomeEntity> = HomeEntity.fetchRequest()
+                request.includesPropertyValues = false
                 let currentHomes = try context.fetch(request)
 
                 // Delete homes no longer on the server
@@ -109,6 +116,7 @@ final class HomeViewModel: ObservableObject {
 
                     let matchRequest: NSFetchRequest<HomeEntity> = HomeEntity.fetchRequest()
                     matchRequest.predicate = NSPredicate(format: "id == %@", id as CVarArg)
+                    matchRequest.includesPropertyValues = false
 
                     let results = try context.fetch(matchRequest)
                     if let existing = results.first {
@@ -120,9 +128,8 @@ final class HomeViewModel: ObservableObject {
                     }
                 }
 
-                try context.save()
+                try context.saveIfNeeded()
                 Log.homeViewModel?.info("Successfully synced homes from server.")
-                fetchHomesFromCoreData()
             }
         } catch {
             Log.homeViewModel?.error("Failed to sync from server: \(error.localizedDescription, privacy: .public)")
@@ -138,13 +145,11 @@ final class HomeViewModel: ObservableObject {
         let context = try await ensureContext()
         do {
             let created = try await client.createHome(home)
-            return try await context.perform { [weak self] in
-                guard let self else { return nil }
+            return try await context.perform {
                 let newEntity = HomeEntity(context: context)
                 newEntity.id = created.id!
                 newEntity.name = created.name
-                try context.save()
-                fetchHomesFromCoreData()
+                try context.saveIfNeeded()
                 Log.homeViewModel?.info("Home '\(created.name)' created and saved to Core Data.")
                 return newEntity
             }
@@ -162,25 +167,19 @@ final class HomeViewModel: ObservableObject {
         do {
             // First delete from CoreData.
             // That way we can remove projects that have been deleted on the server.
-            try await context.perform { [weak self] in
-                guard let self else { return }
+            try await context.perform {
                 let request: NSFetchRequest<HomeEntity> = HomeEntity.fetchRequest()
                 request.predicate = NSPredicate(format: "id == %@", id as CVarArg)
+                request.includesPropertyValues = false
                 let results = try context.fetch(request)
                 results.forEach { context.delete($0) }
-                try context.save()
-                fetchHomesFromCoreData()
+                try context.saveIfNeeded()
                 Log.homeViewModel?.info("Deleted home with ID: \(id) from Core Data.")
             }
-            
             try await client.deleteHome(id: id)
         } catch {
             Log.homeViewModel?.error("Failed to delete home: \(error.localizedDescription, privacy: .public)")
             throw error
         }
-    }
-
-    func getHome(id: UUID) -> HomeEntity? {
-        homes.first { $0.id == id }
     }
 }

@@ -7,6 +7,12 @@
 import SwiftUI
 import Combine
 
+fileprivate struct HeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
 
 struct NotificationScreen: View {
     @EnvironmentObject var notificationViewModel: NotificationViewModel
@@ -17,16 +23,39 @@ struct NotificationScreen: View {
     @State private var originalNotificationConfigurations: [UUID: NotificationConfigurationDetails] = [:]
     
     @State private var showCreateSheet = false
-    @State private var isSyncing = false
+    @State private var isLoading = true
     
+    @State private var showError: Bool = false
     @State private var toast: Toast?
+    
     @State private var expandedNotificationConfigurationID: UUID?
-        
+    @State private var notificationConfigurationExpandsSensors: [UUID: Bool] = [:]
+    private func sensorsExpandedBinding(for id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { notificationConfigurationExpandsSensors[id] ?? false },
+            set: { newValue in notificationConfigurationExpandsSensors[id] = newValue }
+        )
+    }
+    private func height(for id: UUID) -> CGFloat {
+        let isExpanded = notificationConfigurationExpandsSensors[id, default: false]
+        let topPad = NotificationConfigurationDetailsView.defaultEdgeInset.top
+        let botPad = NotificationConfigurationDetailsView.defaultEdgeInset.bottom
+        let rowHeight = NotificationConfigurationDetailsView.defaultRowHeight
+        let rowHeightWithPadding = rowHeight + topPad + botPad
+        let indentTopPad = NotificationConfigurationDetailsView.defaultIndentEdgeInset.top
+        let indentBotPad = NotificationConfigurationDetailsView.defaultIndentEdgeInset.bottom
+        let indentRowHeight = NotificationConfigurationDetailsView.defaultIndentRowHeight
+        let additionalHeight = isExpanded ? Double(sensors.count) * (indentRowHeight +  indentBotPad + indentTopPad) : 0.0
+        return rowHeightWithPadding * 4 + additionalHeight
+    }
+    
     // workaround to refresh the UI when elements are updated
     @State private var cancellables = Set<AnyCancellable>()
     @State private var refreshID = UUID()
     @State private var refreshToolbarID = UUID()
         
+    let sensors: FetchedResults<SensorEntity>
+    
     var hasUnsavedChanges: Bool {
         for detail in notificationConfigurations {
             if originalNotificationConfigurations[detail.id] != detail {
@@ -38,65 +67,73 @@ struct NotificationScreen: View {
     
     var body: some View {
         ZStack {
-            if (!isSyncing && notificationConfigurations.isEmpty) {
+            if (!isLoading && notificationConfigurations.isEmpty && !showError) {
                 NoDataView(
-                    title: "No Notification",
+                    title: "No Notifications",
                     message: "No Notifications are currently setup for your home.",
                     systemImageName: "app.badge"
                 )
             } else {
                 List {
-                    if (isSyncing) {
-                        LoadingCellView()
-                    } else {
-                        
-                        ForEach($notificationConfigurations, id: \.id) { details in
-                            // only allow a single expanded item at a time
-                            let toggleBinding = Binding(
-                                get: { expandedNotificationConfigurationID  == details.id },
-                                set: { expanded in expandedNotificationConfigurationID  = expanded ? details.id : nil }
-                            )
-                            DisclosureGroup(isExpanded: toggleBinding, content: {
-                                NotificationConfigurationDetailsView(
-                                    sensors: $sensorViewModel.sensors,
-                                    isSyncing: $isSyncing,
-                                    details: details.wrappedValue,
-                                    clearRowBackground: true
+                    Section {
+                        if showError {
+                            ToastView(toast: $toast)
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    
+                    Section {
+                        if (isLoading) {
+                            LoadingCellView()
+                        } else {
+                            ForEach($notificationConfigurations, id: \.id) { details in
+                                // only allow a single expanded item at a time
+                                let toggleBinding = Binding(
+                                    get: { expandedNotificationConfigurationID  == details.id },
+                                    set: { expanded in expandedNotificationConfigurationID  = expanded ? details.id : nil }
                                 )
-                                .listStyle(.plain)
-                                .frame(height: 280)
-                            }, label: {
-                                HStack {
-                                    Image(systemName: details.wrappedValue.metric.systemImage)
-                                        .foregroundStyle(Color.accentColor)
-                                    Text(details.wrappedValue.displayName)
-                                        .font(.headline)
-                                }
-                                .id(refreshID)
-                                .padding(.leading, disclosurePadding)
-                            })
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    if let idx = notificationConfigurations.firstIndex(where: { details.id == $0.id }) {
-                                        deleteNotificationConfiguration(at: IndexSet(integer: idx))
+                                DisclosureGroup(isExpanded: toggleBinding, content: {
+                                    NotificationConfigurationDetailsView(
+                                        sensors: sensors,
+                                        isLoading: $isLoading,
+                                        details: details.wrappedValue,
+                                        clearRowBackground: true,
+                                        sensorsExpanded: sensorsExpandedBinding(for: details.id)
+                                    )
+                                    .listStyle(.plain)
+                                    .frame(height: height(for: details.id))
+                                    .transaction { $0.animation = .snappy(duration: 0.25, extraBounce: 0.0) }
+                                    .listRowSeparator(expandedNotificationConfigurationID != details.id ? .visible : .hidden)
+                                }, label: {
+                                    HStack {
+                                        Image(systemName: details.wrappedValue.metric.systemImage)
+                                            .frame(width: 25, height: 25)
+                                            .foregroundStyle(Color.accentColor)
+                                        Text(details.wrappedValue.displayName)
+                                            .font(.headline)
                                     }
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
+                                    .id(refreshID)
+                                    .padding(.leading, disclosurePadding)
+                                })
+                                .contextMenu {
+                                    if expandedNotificationConfigurationID != details.id {
+                                        Button(role: .destructive) {
+                                            if let idx = notificationConfigurations.firstIndex(where: { details.id == $0.id }) {
+                                                deleteNotificationConfiguration(at: IndexSet(integer: idx))
+                                            }
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        
-                        if toast != nil {
-                            ToastView(toast: $toast)
                         }
                     }
                 }
             }
         }
-        .onAppear {
-            Task.detached(priority: .background) {
-                await load(includeSensors: true)
-            }
+        .task(id: notificationConfigurations, priority: .background) {
+            await load(includeSensors: true)
         }
         .onChange(of: notificationConfigurations) { notificationConfigs in
             // Force a re-render when any item changes
@@ -109,21 +146,35 @@ struct NotificationScreen: View {
                     .store(in: &cancellables)
             }
         }
-        .toolbar {
-            SaveToolbarButton {
-                Task { await updateModifiedNotificationConfiguration() }
+        .onChange(of: toast) { newToast in
+            if (newToast == nil) {
+                showError = false
             }
-            .tag(refreshToolbarID) // FIXME: Somehow setting id messes up the layout
-            .disabled(isSyncing || !hasUnsavedChanges)
+        }
+        .toolbar {
+            if (toast != nil) {
+                ToolbarItem(placement: .topBarLeading) {
+                    OfflineToolbarButton {
+                        showError = true
+                    }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                SaveToolbarButton {
+                    Task { await updateModifiedNotificationConfiguration() }
+                }
+                .id(refreshToolbarID)
+                .disabled(isLoading || !hasUnsavedChanges)
+            }
         }
         .adaptiveActionButtons {
             AddButton(title: "New Sensor") {
                 showCreateSheet = true
             }
-            .disabled(isSyncing)
+            .disabled(isLoading)
         }
         .sheet(isPresented: $showCreateSheet) {
-            CreateNotificationSheet { dto in
+            CreateNotificationSheet(sensors: sensors) { dto in
                 guard let id = dto.id else {
                     toast = Toast(style: .error, message: "Invalid server response: Missing id.")
                     return
@@ -141,13 +192,16 @@ struct NotificationScreen: View {
             .environmentObject(sensorViewModel)
             .environmentObject(notificationViewModel)
         }
+        .refreshable {
+            await load(includeSensors: true)
+        }
     }
     
     func executeWithErrorHandling(_ action: @escaping () async throws -> Void) async {
         do {
             try await action()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
     }
     
@@ -174,7 +228,7 @@ struct NotificationScreen: View {
     
     func updateModifiedNotificationConfiguration() async {
         await MainActor.run {
-            isSyncing = true
+            isLoading = true
         }
         let changedNotificationConfigurations = notificationConfigurations.filter({
             originalNotificationConfigurations[$0.id] != $0
@@ -200,13 +254,13 @@ struct NotificationScreen: View {
             for change in changedNotificationConfigurations {
                 originalNotificationConfigurations[change.id] = change.copy()
             }
-            isSyncing = false
+            isLoading = false
         }
     }
 
     func load(includeSensors: Bool = false) async {
         await MainActor.run {
-            isSyncing = true
+            isLoading = true
         }
         await executeWithErrorHandling {
             if (includeSensors) {
@@ -219,7 +273,7 @@ struct NotificationScreen: View {
                     // Filter those notifcations, that apply to our sensors. Our current model assumes that sensor
                     // IDs are unique accross homes.
                     let configSensorIDs = Set($0.sensorIDs)
-                    let intersectedIDs = configSensorIDs.intersection(sensorViewModel.sensors.compactMap(\.id))
+                    let intersectedIDs = configSensorIDs.intersection(sensors.compactMap(\.id))
                     guard !intersectedIDs.isEmpty else { return nil }
                     
                     return NotificationConfigurationDetails(
@@ -234,7 +288,7 @@ struct NotificationScreen: View {
             )
         }
         await MainActor.run {
-            isSyncing = false
+            isLoading = false
         }
     }
 }

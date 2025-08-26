@@ -8,6 +8,7 @@ import SwiftUI
 
 struct HomeSetupView: View {
     @Binding var homeID: UUID?
+    let homes: FetchedResults<HomeEntity>
     var onFinish: (() -> Void)?
 
     @EnvironmentObject var homeViewModel: HomeViewModel
@@ -20,7 +21,7 @@ struct HomeSetupView: View {
     @State private var homeIDString: String = ""
     
     private var hasHomes: Bool {
-        !homeViewModel.homes.isEmpty
+        !homes.isEmpty
     }
     
     private var canSubmit: Bool {
@@ -55,7 +56,7 @@ struct HomeSetupView: View {
                         LoadingCellView(title: "Loading homes...")
                     }
                 } else if (hasHomes) {
-                    List(homeViewModel.homes, id: \.id) { home in
+                    List(homes, id: \.id) { home in
                         HStack {
                             Text(home.displayName)
                             Spacer()
@@ -91,6 +92,7 @@ struct HomeSetupView: View {
             
             if toast != nil {
                 ToastView(toast: $toast)
+                    .padding(.horizontal, 16)
             }
             
             Spacer()
@@ -103,24 +105,18 @@ struct HomeSetupView: View {
                 }
             }.padding()
         }
-        .onAppear {
-            Task.detached(priority: .background) {
-                let homdID = await MainActor.run {
-                    homeViewModel.apiClient
-                }
-                guard homdID != nil else { return }
-                await MainActor.run {
-                    isSyncing = true
-                }
-                try? await homeViewModel.syncFromServer()
-                await MainActor.run {
-                    isSyncing = false
-                }
-            }
+        .task(priority: .background) {
+            await syncHomes()
         }
         .background(Color(.systemGroupedBackground))
         .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Set Up Home")
+    }
+    
+    private func syncHomes() async {
+        try? await homeViewModel.syncFromServer { syncing in
+            isSyncing = syncing
+        }
     }
     
     private func confirmHome() async {
@@ -131,7 +127,7 @@ struct HomeSetupView: View {
                 onFinish?()
             }
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }
@@ -147,7 +143,7 @@ struct HomeSetupView: View {
                 onFinish?()
             }
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
         isCreating = false
     }

@@ -5,24 +5,27 @@
 //  Created by David Klopp on 02.08.25.
 //
 import SwiftUI
+import CoreData
 
-struct SensorRow: View, Equatable, Identifiable {
-    var id: ObjectIdentifier { sensor.id }
+struct SensorRow: View { //}, Equatable, Identifiable {
+    //var id: ObjectIdentifier { sensor.id }
     
-    let sensor: SensorEntity
+    @ObservedObject var sensor: SensorEntity
     
     // Do not check sensor data. The lastSynced flag is enough.
-    static func ==(lhs: SensorRow, rhs: SensorRow) -> Bool {
+    /*static func ==(lhs: SensorRow, rhs: SensorRow) -> Bool {
         lhs.sensor.id == rhs.sensor.id &&
         lhs.sensor.name == rhs.sensor.name &&
         lhs.sensor.room == rhs.sensor.room &&
-        lhs.sensor.lastSynced == rhs.sensor.lastSynced
-    }
+        lhs.sensor.lastSynced == rhs.sensor.lastSynced &&
+        lhs.sensor.data_?.count != rhs.sensor.data_?.count
+    }*/
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: sensor.roomIcon)
-                .padding()
+                .frame(width: 40, height: 40)
+                .padding(5)
                 .background(.blue.opacity(0.1))
                 .cornerRadius(15)
             
@@ -32,7 +35,10 @@ struct SensorRow: View, Equatable, Identifiable {
                     .font(.body)
                     .foregroundColor(.primary)
                 Spacer()
-                Text(sensor.detailedDescription)
+                Text(sensor.room ?? "")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text(sensor.timeString)
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Spacer()
@@ -40,13 +46,13 @@ struct SensorRow: View, Equatable, Identifiable {
             Spacer()
             VStack {
                 Spacer()
-                if let temperature = sensor.lastTemperature {
-                    Text("\(String(format: "%.0f", temperature))\(Metric.temperature.unitString)")
+                if let temperature = sensor.lastTemperatureData?.value {
+                    Text("\(String(format: "%.1f", temperature))\(Metric.temperature.unitString)")
                         .foregroundStyle(Color.green)
                 }
                 Spacer()
-                if let humidity = sensor.lastHumidity {
-                    Text("\(String(format: "%.0f", humidity))\(Metric.humidity.unitString)")
+                if let humidity = sensor.lastHumidityData?.value {
+                    Text("\(String(format: "%.1f", humidity))\(Metric.humidity.unitString)")
                         .foregroundStyle(Color.blue)
                 }
                 Spacer()
@@ -59,40 +65,34 @@ struct SensorRow: View, Equatable, Identifiable {
     }
 }
 
-
 struct SensorScreen: View {
     @EnvironmentObject var homeViewModel: HomeViewModel
     @EnvironmentObject var sensorViewModel: SensorViewModel
 
     @State private var showCreateSheet = false
-    @State private var isSyncing = false
+    @State private var isLoading = false
     
+    @State private var showError: Bool = false
     @State private var toast: Toast?
     
-    /*@FetchRequest var sensors: FetchedResults<SensorEntity>
-
-    init() {
-        guard let homeID = UserDefaults.standard.homeID else {
-            fatalError("Nope")
-        }
-        _sensors = FetchRequest(
-            entity: SensorEntity.entity(),
-            sortDescriptors: [NSSortDescriptor(keyPath: \SensorEntity.name, ascending: true)],
-            predicate: NSPredicate(format: "home.id == %@", homeID as CVarArg)
-        )
-    }*/
+    let sensors: FetchedResults<SensorEntity>
     
     var hasCachedData: Bool {
-        !sensorViewModel.sensors.isEmpty
+        !sensors.isEmpty
     }
     
     var sensorItems: some View {
-        ForEach(sensorViewModel.sensors, id: \.id) { sensor in
+        ForEach(sensors, id: \.id) { sensor in
             SensorRow(sensor: sensor)
-            .id(sensor.id)
+            //.id(sensor.id)
             .contextMenu {
+                Button {
+                    copyToPasteboard(sensor.id!.uuidString)
+                } label: {
+                    Label("Copy ID", systemImage: "document.on.clipboard")
+                }
                 Button(role: .destructive) {
-                    if let idx = sensorViewModel.sensors.firstIndex(where: { sensor == $0 }) {
+                    if let idx = sensors.firstIndex(where: { sensor == $0 }) {
                         deleteSensors(at: IndexSet(integer: idx))
                     }
                 } label: {
@@ -105,7 +105,7 @@ struct SensorScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            if (!isSyncing && !hasCachedData) {
+            if !hasCachedData && !isLoading && !showError {
                 NoDataView(
                     title: "No Sensors",
                     message: "No sensors are currently setup for your home.",
@@ -113,18 +113,39 @@ struct SensorScreen: View {
                 )
             } else {
                 List {
-                    if isSyncing && !hasCachedData {
-                        LoadingCellView(title: "Loading sensors...")
-                    } else {
-                        sensorItems
+                    Section {
+                        if showError {
+                            ToastView(toast: $toast)
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    
+                    Section {
+                        if !hasCachedData && isLoading {
+                            LoadingCellView(title: "Loading sensors...")
+                        } else {
+                            sensorItems
+                        }
                     }
                 }
                 .listStyle(.insetGrouped)
             }
         }
-        .onAppear {
-            Task.detached(priority: .background) {
-                await syncSensors()
+        .task(id: sensors.count, priority: .background) {
+            await syncSensors()
+        }
+        .onChange(of: toast) { newToast in
+            if (newToast == nil) {
+                showError = false
+            }
+        }
+        .toolbar {
+            if (toast != nil) {
+                ToolbarItem(placement: .topBarLeading) {
+                    OfflineToolbarButton {
+                        showError = true
+                    }
+                }
             }
         }
         .adaptiveActionButtons {
@@ -134,18 +155,18 @@ struct SensorScreen: View {
                     await syncSensors()
                 }
             }
-            .disabled(isSyncing)
+            .disabled(isLoading)
             #endif
             AddButton(title: "New Sensor") {
                 showCreateSheet = true
             }
-            .disabled(isSyncing)
+            .disabled(isLoading)
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateSensorSheet()
                 .environmentObject(sensorViewModel)
         }
-        .discardableToast($toast)
+        //.discardableToast($toast)
         .refreshable {
             await syncSensors()
         }
@@ -157,21 +178,15 @@ struct SensorScreen: View {
         do {
             try await action()
         } catch {
-            toast = Toast(style: .error, message: error.localizedDescription)
+            toast = Toast(error: error)
         }
     }
     
     func syncSensors() async {
-        await MainActor.run {
-            isSyncing = true
-        }
-        
         await executeWithErrorHandling {
-            try await sensorViewModel.syncFromServer(includeSensorData: false)
-        }
-        
-        await MainActor.run {
-            isSyncing = false
+            try await sensorViewModel.syncFromServer(includeSensorData: true) { syncing in
+                isLoading = syncing
+            }
         }
     }
 
@@ -180,7 +195,7 @@ struct SensorScreen: View {
         Task {
             await executeWithErrorHandling {
                 for index in offsets {
-                    if let id = sensorViewModel.sensors[index].id {
+                    if let id = sensors[index].id {
                         await errorCollector.perform {
                             try await sensorViewModel.deleteSensor(id: id)
                         }
