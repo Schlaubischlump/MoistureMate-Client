@@ -1,6 +1,6 @@
 # MoistureMate-Client
 
-MoistureMate-Client is an iOS / iPadOS / macOS application for interacting with the [MoistureMateServer](https://github.com/Schlaubischlump/MoistureMateServer).
+MoistureMate-Client is an iOS / iPadOS / macOS application for interacting with the [MoistureMateServer](https://github.com/Schlaubischlump/MoistureMate-Server).
 The app is written entirely in SwiftUI and includes chart-based visualizations for humidity and temperature data. It allows you to:
 
 - View historical and recent sensor data  
@@ -12,7 +12,7 @@ The app is written entirely in SwiftUI and includes chart-based visualizations f
 
 ### Step 1: Install the server
 
-Install and configure the [MoistureMateServer](https://github.com/Schlaubischlump/MoistureMateServer) on a machine within your home network.
+Install and configure the [MoistureMateServer](https://github.com/Schlaubischlump/MoistureMate-Server) on a machine within your home network.
 
 Once set up, make sure you have:
 - The server URL  
