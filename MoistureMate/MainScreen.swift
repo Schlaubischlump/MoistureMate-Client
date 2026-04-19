@@ -25,7 +25,7 @@ enum TabItem: Int, CaseIterable {
     
     var systemImage: String {
         switch(self) {
-        case .dashboard:        "gauge.open.with.lines.needle.33percent"
+        case .dashboard:        "chart.bar.fill"
         case .sensors:          "sensor"
         case .notifications:    "app.badge"
         case .settings:         "gear"
@@ -43,10 +43,11 @@ enum TabItem: Int, CaseIterable {
 }
 
 struct MainScreen: View {
-    @AppStorage(UserDefaults.Keys.serverURL)      private var serverURL: URL?
-    @AppStorage(UserDefaults.Keys.selectedHomeID) private var homeID: UUID?
-    @AppStorage(UserDefaults.Keys.deviceToken)    private var token: String?
-    @AppStorage(UserDefaults.Keys.setupCompleted) private var setupCompleted: Bool?
+    @AppStorage(UserDefaults.Keys.serverURL, store: AppGroup.main.userDefaults)      private var serverURL: URL?
+    @AppStorage(UserDefaults.Keys.selectedHomeID, store: AppGroup.main.userDefaults) private var homeID: UUID?
+    @AppStorage(UserDefaults.Keys.deviceToken, store: AppGroup.main.userDefaults)    private var token: String?
+    @AppStorage(UserDefaults.Keys.setupCompleted, store: AppGroup.main.userDefaults) private var setupCompleted: Bool?
+    @SecureStorage(SecureStorageManager.Keys.base64LoginToken) private var basic64LoginToken: String?
     
     var needsSetup: Binding<Bool> {
         Binding(
@@ -120,13 +121,14 @@ struct MainScreen: View {
         .onAppear {
             // trigger initial load on app start
             apiService.serverURL = serverURL
+            apiService.basic64LoginToken = basic64LoginToken
             updateHomeFetchRequest(serverURL: serverURL)
             
             sensorViewModel.homeID = homeID
             notificationViewModel.token = token
         }
         .adaptivePresentation(isPresented: needsSetup) {
-            SetupScreen(serverURL: $serverURL, homeID: $homeID, homes: homes, sensors: sensors) {
+            SetupScreen(serverURL: $serverURL, base64LoginToken: $basic64LoginToken, homeID: $homeID, homes: homes, sensors: sensors) {
                 setupCompleted = true
             }
             .interactiveDismissDisabled()
@@ -136,7 +138,12 @@ struct MainScreen: View {
         }
         .onChange(of: serverURL) { newURL in
             apiService.serverURL = newURL
+            apiService.basic64LoginToken = basic64LoginToken
             updateHomeFetchRequest(serverURL: newURL)
+        }
+        .onChange(of: basic64LoginToken) { newToken in
+            apiService.serverURL = serverURL
+            apiService.basic64LoginToken = newToken
         }
         .onChange(of: sensorViewModel.homeID) { newHomeID in
             homeID = newHomeID

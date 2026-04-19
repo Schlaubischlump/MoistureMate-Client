@@ -10,13 +10,14 @@ struct NoDataView: View {
     let title: String
     let message: String
     var systemImageName: String?
+    var subtitlePadding: CGFloat = 16
 
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground)
                 .ignoresSafeArea()
             
-            VStack(spacing: 16) {
+            VStack(spacing: subtitlePadding) {
                 if let systemImageName {
                     Image(systemName: systemImageName)
                         .resizable()
@@ -33,7 +34,6 @@ struct NoDataView: View {
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
-                    .padding(.horizontal, 40)
             }
             .padding()
         }

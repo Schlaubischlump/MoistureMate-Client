@@ -113,11 +113,14 @@ enum HTTPMethod: String {
 
 struct APIClient: Equatable {
     let baseURL: URL
+    let base64LoginToken: String
     
     // MARK: - Initialization
     
-    init(serverURL: URL) {
+    init(serverURL: URL, base64LoginToken: String) {
         self.baseURL = serverURL
+        self.base64LoginToken = base64LoginToken
+        Log.api?.debug("Use token: \(base64LoginToken)")
     }
     
     // MARK: - Request Helpers
@@ -138,10 +141,21 @@ struct APIClient: Equatable {
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Basic \(base64LoginToken)", forHTTPHeaderField: "Authorization")
         request.httpBody = body
         return request
     }
 
+    private func buildDeviveTokenQueryItem(
+        token: String?
+    ) -> [URLQueryItem] {
+        var queryItems: [URLQueryItem] = []
+        if let token {
+            queryItems.append(URLQueryItem(name: "token", value: token))
+        }
+        return queryItems
+    }
+    
     private func buildQueryItems(
         startTime: Date? = nil,
         endTime: Date? = nil,
@@ -395,8 +409,13 @@ struct APIClient: Equatable {
         )
     }
     
-    func getApnNotificationConfigurations() async throws -> [ApnConfigureNotificationDTO] {
-        try await request("/apn-devices/configure", method: .GET, responseType: [ApnConfigureNotificationDTO].self)
+    func getApnNotificationConfigurations(deviceToken: String? = nil) async throws -> [ApnConfigureNotificationDTO] {
+        try await request(
+            "/apn-devices/configure",
+            method: .GET,
+            queryItems: buildDeviveTokenQueryItem(token: deviceToken),
+            responseType: [ApnConfigureNotificationDTO].self
+        )
     }
     
     @discardableResult

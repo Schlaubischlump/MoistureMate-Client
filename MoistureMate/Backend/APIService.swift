@@ -23,14 +23,24 @@ final class APIService: ObservableObject {
         }
     }
     
-    init(serverURL: URL? = nil) {
-        self.client = client
-        self.serverURL = serverURL
+    var basic64LoginToken: String? {
+        didSet {
+            if (basic64LoginToken != oldValue) {
+                self.rebuildClient()
+            }
+        }
     }
     
-    func update(serverURL: URL?) {
+    init(serverURL: URL? = nil, basic64LoginToken: String? = nil) {
+        self.client = client
         self.serverURL = serverURL
+        self.basic64LoginToken = basic64LoginToken
     }
+    
+    /*func update(serverURL: URL?, basic64LoginToken: String?) {
+        self.serverURL = serverURL
+        self.basic64LoginToken = basic64LoginToken
+    }*/
 
     func getClient() throws -> APIClient {
         guard let client = client else {
@@ -40,10 +50,10 @@ final class APIService: ObservableObject {
     }
     
     private func rebuildClient() {
-        guard let url = serverURL else {
+        guard let url = serverURL, let token = basic64LoginToken else {
             client = nil
             return
         }
-        client = APIClient(serverURL: url)
+        client = APIClient(serverURL: url, base64LoginToken: token)
     }
 }

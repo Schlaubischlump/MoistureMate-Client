@@ -182,8 +182,10 @@ struct DashboardScreen: View {
                     }
                     
                     if !hasCachedData && isLoading {
-                        LoadingCellView(title: "Loading data...")
-                    } else {
+                        Section {
+                            LoadingCellView(title: "Loading data...")
+                        }
+                    } else if hasCachedData  {
                         Section("Current \(selectedKind.label.capitalized)") {
                             VStack(spacing: 20) {
                                 if (selectedKind == .humidity) {
@@ -196,7 +198,7 @@ struct DashboardScreen: View {
                                     .padding(.bottom)
                                 }
                                 
-                                let dataKind: DataKind = switch((selectedKind, selectedHumidityType)) {
+                                let dataKind: BarChartDataKind = switch((selectedKind, selectedHumidityType)) {
                                 case (.temperature, _):      .temperature
                                 case (.humidity, .relative): .relativeHumidity
                                 case (.humidity, .absolute): .absoluteHumidity
@@ -209,6 +211,7 @@ struct DashboardScreen: View {
                                     styleDomain: styleDomain,
                                     styleRange: styleRange,
                                 )
+                                .frame(height: 200)
                             }
                             .padding([.top, .bottom], 10)
                         }
@@ -417,17 +420,6 @@ struct DashboardScreen: View {
     }
     
     // MARK: - Data processing
-    
-    func absoluteHumidity(temperature: Double, relativeHumidity: Double) -> Double {
-        // Saturation vapor pressure (hPa)
-        let es = 6.112 * exp((17.67 * temperature) / (temperature + 243.5))
-        // Actual vapor pressure (hPa)
-        let e = es * (relativeHumidity / 100.0)
-        // Absolute humidity (g/m³)
-        return 216.7 * e / (temperature + 273.15)
-    }
-    
-   
     
     private func computeLatestValues() async -> [LatestSensorData] {
         /*let start = DispatchTime.now()

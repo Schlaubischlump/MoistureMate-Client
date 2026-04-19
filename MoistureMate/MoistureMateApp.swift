@@ -8,7 +8,7 @@
 import SwiftUI
 import CoreData
 
-struct TilebarConfiguration: UIViewRepresentable {
+struct TitlebarConfiguration: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         DispatchQueue.main.async {
@@ -33,36 +33,26 @@ struct MoistureMateApp: App {
     let persistentContainer: NSPersistentContainer
     
     init() {
-        /*Log.enable(.api)
-        Log.enable(.apn)
-        Log.enable(.homeViewModel)
-        Log.enable(.sensorViewModel)*/
+        // Comment in to enable logging
+        //Log.enable(.api)
+        //Log.enable(.apn)
+        //Log.enable(.homeViewModel)
+        //Log.enable(.sensorViewModel)
+        //Log.enable(.secureStorage)
         
-        guard let modelURL = Bundle.main.url(forResource: "MoistureMate", withExtension: "momd"),
-              let model = NSManagedObjectModel(contentsOf: modelURL) else {
-            fatalError("Failed to load model")
-        }
+        persistentContainer = NSPersistentContainer.loadContainer()
         
-        SensorEntity.installFetchedProperties(model)
-        
-        persistentContainer = NSPersistentContainer(name: "MoistureMate", managedObjectModel: model)
-        persistentContainer.loadPersistentStores { _, error in
-            if let error = error {
-                fatalError("Failed to load Core Data: \(error)")
-            }
-        }
-        persistentContainer.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
-        
-        //UserDefaults.standard.removeObject(forKey: "setupCompleted")
-        //UserDefaults.standard.removeObject(forKey: "serverURL")
-        //UserDefaults.standard.removeObject(forKey: "homeID")
+        // You can use this to reset the setup process
+        //AppGroup.main.userDefaults.removeObject(forKey: UserDefaults.Keys.setupCompleted)
+        //AppGroup.main.userDefaults.removeObject(forKey: UserDefaults.Keys.serverURL)
+        //AppGroup.main.userDefaults.removeObject(forKey: UserDefaults.Keys.selectedHomeID)
     }
     
     var body: some Scene {
         WindowGroup {
             MainScreen(container: persistentContainer)
                 .environment(\.managedObjectContext, persistentContainer.viewContext)
-                .background(TilebarConfiguration())
+                .background(TitlebarConfiguration())
         }
 
     }

@@ -15,7 +15,7 @@ protocol PickerItem: Identifiable, Hashable, Equatable {
     var systemImage: String { get }
 }
 
-func PickerToolbarButton<Item: PickerItem>(_ items: [Item], selectedItem: Binding<Item>, disabled: Bool = false) -> ToolbarItemGroup<some View> {
+@MainActor func PickerToolbarButton<Item: PickerItem>(_ items: [Item], selectedItem: Binding<Item>, disabled: Bool = false) -> ToolbarItemGroup<some View> {
     ToolbarItemGroup(placement: .topBarTrailing) {
         if (useLiquidClass) {
             ForEach(items) { item in

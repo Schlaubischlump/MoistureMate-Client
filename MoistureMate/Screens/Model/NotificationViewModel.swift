@@ -69,7 +69,8 @@ final class NotificationViewModel: ObservableObject {
     
     func getApnNotificationConfigurations() async throws -> [ApnConfigureNotificationDTO] {
         let client = try await ensureApiClient()
-        return try await client.getApnNotificationConfigurations()
+        let token = try await ensureToken()
+        return try await client.getApnNotificationConfigurations(deviceToken: token)
     }
     
     @discardableResult

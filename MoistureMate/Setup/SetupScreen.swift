@@ -8,6 +8,7 @@ import SwiftUI
 
 struct SetupScreen: View {
     @Binding var serverURL: URL?
+    @Binding var base64LoginToken: String?
     @Binding var homeID: UUID?
     let homes: FetchedResults<HomeEntity>
     let sensors: FetchedResults<SensorEntity>
@@ -55,7 +56,7 @@ struct SetupScreen: View {
                 .navigationDestination(for: SetupRoute.self) { route in
                     switch route {
                     case .serverURL:
-                        ServerSetupView(serverURL: $serverURL) {
+                        ServerSetupView(serverURL: $serverURL, base64LoginToken: $base64LoginToken) {
                             pushNextScreen()
                         }
                         .navigationBarBackButtonHidden(true)

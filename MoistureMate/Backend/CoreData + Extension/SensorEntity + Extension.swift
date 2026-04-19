@@ -103,7 +103,7 @@ extension SensorEntity {
         case "kitchen":                                                 "cooktop.fill"
         case "bathroom", "bath":                                        "toilet.fill"
         case "entrance", "hallway":                                     "door.left.hand.closed"
-        case "outside":                                                 "sun.rain.fill"
+        case "outside":                                                 "sun.dust.fill"
         default: ""
         }
     }

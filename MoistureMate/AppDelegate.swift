@@ -32,9 +32,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // Cache token locally
         let savedToken = UserDefaults.standard.deviceToken
         if savedToken != token {
-            UserDefaults.standard.deviceToken = token
-            if let serverURL = UserDefaults.standard.serverURL {
-                let client = APIClient(serverURL: serverURL)
+            AppGroup.main.userDefaults.deviceToken = token
+            if let serverURL = AppGroup.main.userDefaults.serverURL,
+               let base64LoginToken = SecureStorageManager.shared.base64LoginToken
+            {
+                let client = APIClient(serverURL: serverURL, base64LoginToken: base64LoginToken)
                 let payload = ApnDeviceDTO(
                     token: token,
                     platform: platform,

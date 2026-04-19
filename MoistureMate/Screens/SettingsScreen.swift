@@ -46,7 +46,8 @@ struct SettingsScreen: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 if sensorViewModel.homeID == home.id {
-                    sensorViewModel.homeID = nil
+                    // nothing
+                    //sensorViewModel.homeID = nil
                 } else {
                     sensorViewModel.homeID = home.id
                 }
@@ -95,10 +96,11 @@ struct SettingsScreen: View {
                     ) {
                         Button("Logout", role: .destructive) {
                             // reset all values
-                            UserDefaults.standard.setupCompleted = false
+                            AppGroup.main.userDefaults.setupCompleted = false
+                            AppGroup.main.userDefaults.homeID = nil
+                            AppGroup.main.userDefaults.serverURL = nil
+                            SecureStorageManager.shared.base64LoginToken = nil
                             UserDefaults.standard.selectedTab = 0
-                            UserDefaults.standard.homeID = nil
-                            UserDefaults.standard.serverURL = nil
                         }
                         Button("Cancel", role: .cancel) {}
                     }
@@ -156,9 +158,7 @@ struct SettingsScreen: View {
     func executeWithErrorHandling(_ action: @escaping () async throws -> Void) async {
         do {
             try await action()
-            print("Okay...")
         } catch {
-            print("Error!!!: \(error)")
             toast = Toast(error: error)
         }
     }

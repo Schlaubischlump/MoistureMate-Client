@@ -74,17 +74,17 @@ struct NotificationScreen: View {
                     systemImageName: "app.badge"
                 )
             } else {
-                List {
-                    Section {
+                ScrollView {
+                    VStack {
                         if showError {
                             ToastView(toast: $toast)
-                                .listRowBackground(Color.clear)
+                                .padding()
+                                .padding(.horizontal)
                         }
-                    }
-                    
-                    Section {
+                        
                         if (isLoading) {
                             LoadingCellView()
+                                .padding()
                         } else {
                             ForEach($notificationConfigurations, id: \.id) { details in
                                 // only allow a single expanded item at a time
@@ -100,21 +100,30 @@ struct NotificationScreen: View {
                                         clearRowBackground: true,
                                         sensorsExpanded: sensorsExpandedBinding(for: details.id)
                                     )
+                                    .padding()
                                     .listStyle(.plain)
                                     .frame(height: height(for: details.id))
                                     .transaction { $0.animation = .snappy(duration: 0.25, extraBounce: 0.0) }
                                     .listRowSeparator(expandedNotificationConfigurationID != details.id ? .visible : .hidden)
                                 }, label: {
-                                    HStack {
+                                    HStack(spacing: 10) {
                                         Image(systemName: details.wrappedValue.metric.systemImage)
-                                            .frame(width: 25, height: 25)
-                                            .foregroundStyle(Color.accentColor)
+                                            .frame(width: 40, height: 40)
+                                            .padding(5)
+                                            .background(.blue.opacity(0.1))
+                                            .cornerRadius(15)
+                                            .padding(.trailing, 20)
                                         Text(details.wrappedValue.displayName)
                                             .font(.headline)
                                     }
                                     .id(refreshID)
                                     .padding(.leading, disclosurePadding)
                                 })
+                                .foregroundStyle(.primary)
+                                .padding(10)
+                                .background(Color(.secondarySystemGroupedBackground))
+                                .cornerRadius(12)
+                                .padding(.horizontal)
                                 .contextMenu {
                                     if expandedNotificationConfigurationID != details.id {
                                         Button(role: .destructive) {
@@ -130,6 +139,7 @@ struct NotificationScreen: View {
                         }
                     }
                 }
+                .background(Color(.systemGroupedBackground))
             }
         }
         .task(id: notificationConfigurations, priority: .background) {
@@ -281,7 +291,8 @@ struct NotificationScreen: View {
                         metric: $0.metric,
                         condition: $0.condition,
                         value: $0.value,
-                        sensorIDs: intersectedIDs)
+                        sensorIDs: intersectedIDs
+                    )
                 }
             originalNotificationConfigurations = Dictionary(
                 uniqueKeysWithValues: notificationConfigurations.map({ ($0.id, $0.copy()) })

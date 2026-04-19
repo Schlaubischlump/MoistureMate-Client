@@ -28,6 +28,7 @@ struct SensorRow: View { //}, Equatable, Identifiable {
                 .padding(5)
                 .background(.blue.opacity(0.1))
                 .cornerRadius(15)
+                .padding(.trailing, 20)
             
             VStack(alignment: .leading) {
                 Spacer()

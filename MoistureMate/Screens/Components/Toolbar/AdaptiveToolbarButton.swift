@@ -77,11 +77,11 @@ struct AdaptiveActionButton: View {
     }
 }
 
-func AddButton(title: String, isProminent: Bool = true, action: @escaping () -> Void) -> AdaptiveActionButton {
+@MainActor func AddButton(title: String, isProminent: Bool = true, action: @escaping () -> Void) -> AdaptiveActionButton {
     AdaptiveActionButton(title: title, systemImage: "plus", isProminent: isProminent, action: action)
 }
 
-func RefreshButton(title: String, isProminent: Bool = false, action: @escaping () -> Void) -> AdaptiveActionButton {
+@MainActor func RefreshButton(title: String, isProminent: Bool = false, action: @escaping () -> Void) -> AdaptiveActionButton {
     AdaptiveActionButton(title: title, systemImage: "arrow.clockwise", isProminent: isProminent, action: action)
 }
 

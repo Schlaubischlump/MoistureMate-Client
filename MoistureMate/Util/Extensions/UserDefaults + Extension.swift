@@ -28,7 +28,7 @@ extension UserDefaults {
     }
 }
 
-extension UserDefaults {
+extension UserDefaults {    
     enum Keys {
         static let selectedHomeID = "homeID"
         static let serverURL = "serverURL"

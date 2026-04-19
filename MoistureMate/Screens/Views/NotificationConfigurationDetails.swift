@@ -117,7 +117,7 @@ struct NotificationConfigurationDetailsView: View {
                     .cornerRadius(8)
                 }
                 .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
-                .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
+                //.listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
                 
                 HStack {
                     Text("Condition:")
@@ -136,7 +136,7 @@ struct NotificationConfigurationDetailsView: View {
                     .cornerRadius(8)
                 }
                 .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
-                .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
+                //.listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
                 
                 HStack {
                     Text("Treshold:")
@@ -161,9 +161,9 @@ struct NotificationConfigurationDetailsView: View {
                     .cornerRadius(8)
                     .frame(height: 20)
                 }
+                .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
+                //.listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
             }
-            .frame(height: NotificationConfigurationDetailsView.defaultRowHeight)
-            .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
             .listRowBackground(clearRowBackground ? Color.clear : nil)
             .listRowSeparator(.hidden)
             
@@ -202,8 +202,9 @@ struct NotificationConfigurationDetailsView: View {
             }
             .listRowSeparator(.hidden)
             .listRowBackground(clearRowBackground ? Color.clear : nil)
-            .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
+            
         }
+        .listRowInsets(NotificationConfigurationDetailsView.defaultEdgeInset)
         .listRowSpacing(0)
         //.listStyle(.plain)
     }
